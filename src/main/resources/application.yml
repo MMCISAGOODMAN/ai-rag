@@ -1,0 +1,40 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: ai-rag
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ai_rag_db
+    username: postgres
+    password: 123456
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
+    locations: classpath:db/migration
+    out-of-order: false
+    validate-on-migrate: true
+    clean-disabled: true
+    # 与 LangChain4j 配置保持一致
+    url: ${spring.datasource.url}
+    user: ${spring.datasource.username}
+    password: ${spring.datasource.password}
+
+# OpenAI Configuration
+openai:
+  api-key: ${OPENAI_API_KEY:sk-xxx}
+  model-name: gpt-3.5-turbo
+  url: https://api.url

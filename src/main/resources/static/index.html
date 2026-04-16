@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI RAG - 智能问答系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        body { background-color: #fafafa; color: #2d3748; }
+        .card { background: white; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); transition: all 0.2s ease; }
+        .card:hover { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); }
+        .btn-primary { background: #4299e1; color: white; transition: all 0.2s ease; }
+        .btn-primary:hover { background: #3182ce; transform: translateY(-1px); }
+        .message-user { background: #4299e1; color: white; border-radius: 12px 12px 4px 12px; }
+        .message-ai { background: #f7fafc; border: 1px solid #e2e8f0; border-radius: 12px 12px 12px 4px; }
+        .message-system { background: #f0fff4; border: 1px solid #c6f6d5; border-radius: 12px; }
+        .typing-indicator { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: #4299e1; animation: typing 1.4s infinite ease-in-out both; }
+        .typing-indicator:nth-child(1) { animation-delay: -0.32s; }
+        .typing-indicator:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing { 0%, 80%, 100% { transform: scale(0.8); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
+        .upload-zone { border: 2px dashed #cbd5e0; background: #f7fafc; transition: all 0.2s ease; }
+        .upload-zone:hover { border-color: #4299e1; background: #ebf8ff; }
+    </style>
+</head>
+<body class="min-h-screen">
+    <header class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
+        <div class="container mx-auto px-6 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                        <i class="fas fa-robot text-blue-600 text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-semibold text-gray-800">AI RAG</h1>
+                        <p class="text-sm text-gray-600">智能问答系统</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+                    <span class="text-sm text-gray-600">系统正常</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="container mx-auto px-6 py-8 max-w-6xl">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-1">
+                <div class="card rounded-xl p-6 space-y-6">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-white border border-gray-200 rounded-lg p-4">
+                            <div class="text-2xl font-bold text-blue-600" id="totalDocs">0</div>
+                            <div class="text-xs text-gray-500 mt-1">文档数量</div>
+                        </div>
+                        <div class="bg-white border border-gray-200 rounded-lg p-4">
+                            <div class="text-2xl font-bold text-green-600" id="totalQuestions">0</div>
+                            <div class="text-xs text-gray-500 mt-1">问题数量</div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-lg font-medium text-gray-800 mb-4">文档上传</h3>
+                        <div class="upload-zone rounded-lg p-6 text-center cursor-pointer">
+                            <input type="file" id="fileInput" class="hidden" accept=".txt,.md" />
+                            <label for="fileInput" class="cursor-pointer block">
+                                <div class="text-3xl text-gray-400 mb-3"><i class="fas fa-cloud-upload-alt"></i></div>
+                                <h4 class="text-lg font-medium text-gray-700 mb-2">选择文档</h4>
+                                <p class="text-sm text-gray-500">支持 TXT, MD 格式</p>
+                            </label>
+                        </div>
+                        <div id="uploadStatus" class="mt-3 text-sm"></div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-lg font-medium text-gray-800 mb-4">文档库</h3>
+                        <div id="documentList" class="space-y-3 max-h-64 overflow-y-auto">
+                            <div class="text-center text-gray-500 py-8">
+                                <i class="fas fa-inbox text-2xl mb-2"></i>
+                                <p class="text-sm">暂无文档</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2">
+                <div class="card rounded-xl h-[600px] flex flex-col">
+                    <div class="bg-gray-50 px-6 py-4 border-b border-gray-200 rounded-t-xl">
+                        <h2 class="text-lg font-medium text-gray-800">智能对话</h2>
+                        <p class="text-sm text-gray-600 mt-1">基于文档内容的精准问答</p>
+                    </div>
+
+                    <div id="chatMessages" class="flex-1 p-6 overflow-y-auto space-y-4" style="max-height: 320px;">
+                        <div class="flex items-start space-x-3">
+                            <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                                <i class="fas fa-robot text-blue-600 text-sm"></i>
+                            </div>
+                            <div class="message-ai p-3">
+                                <p class="text-sm text-gray-700">👋 您好！我是AI助手，请先上传文档然后开始提问！</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="px-6 py-3 bg-gray-50 border-t border-gray-200">
+                        <div class="flex flex-wrap gap-2">
+                            <span class="text-sm font-medium text-gray-600 mr-2">快速提问：</span>
+                            <button onclick="setQuestion('接口A怎么调用？')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded-full text-sm transition-colors">接口调用方式</button>
+                            <button onclick="setQuestion('总结文档的主要内容')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded-full text-sm transition-colors">内容总结</button>
+                        </div>
+                    </div>
+
+                    <div class="p-6 border-t border-gray-200">
+                        <div class="flex space-x-3">
+                            <input type="text" id="questionInput" placeholder="请输入您的问题..." class="flex-1 border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" onkeypress="handleKeyPress(event)">
+                            <button onclick="askQuestion()" class="btn-primary px-6 py-3 rounded-lg transition duration-200 flex items-center space-x-2">
+                                <i class="fas fa-paper-plane"></i>
+                                <span>发送</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080/api/rag';
+        let questionCount = 0;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDocuments();
+            document.getElementById('fileInput').addEventListener('change', handleFileUpload);
+        });
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const formData = new FormData();
+            formData.append('file', file);
+            const statusDiv = document.getElementById('uploadStatus');
+            statusDiv.innerHTML = '<span class="text-blue-600">上传中...</span>';
+            fetch(`${API_BASE}/documents`, { method: 'POST', body: formData })
+                .then(response => response.text())
+                .then(data => {
+                    statusDiv.innerHTML = `<span class="text-green-600">✓ ${data}</span>`;
+                    loadDocuments();
+                    setTimeout(() => statusDiv.innerHTML = '', 3000);
+                })
+                .catch(error => {
+                    statusDiv.innerHTML = `<span class="text-red-600">✗ 上传失败</span>`;
+                    console.error('Upload error:', error);
+                });
+        }
+
+        function loadDocuments() {
+            fetch(`${API_BASE}/documents`)
+                .then(response => response.json())
+                .then(documents => {
+                    const docList = document.getElementById('documentList');
+                    const totalDocs = document.getElementById('totalDocs');
+                    totalDocs.textContent = documents.length;
+                    if (documents.length === 0) {
+                        docList.innerHTML = `<div class="text-center text-gray-500 py-8">
+                            <i class="fas fa-inbox text-2xl mb-2"></i>
+                            <p class="text-sm">暂无文档</p></div>`;
+                        return;
+                    }
+                    docList.innerHTML = documents.map(doc => `
+                        <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100">
+                            <div class="flex items-center space-x-3 flex-1">
+                                <i class="fas fa-file text-blue-500"></i>
+                                <span class="text-sm text-gray-700 truncate">${doc.fileName}</span>
+                            </div>
+                            <button onclick="deleteDocument(${doc.id})" class="text-red-500 hover:text-red-700 p-1">
+                                <i class="fas fa-trash text-sm"></i>
+                            </button>
+                        </div>
+                    `).join('');
+                });
+        }
+
+        function deleteDocument(id) {
+            if (!confirm('确定要删除这个文档吗？')) return;
+            fetch(`${API_BASE}/documents/${id}`, { method: 'DELETE' })
+                .then(response => { if (response.ok) { loadDocuments(); addMessage('系统', '文档已删除', 'system'); } });
+        }
+
+        function askQuestion() {
+            const input = document.getElementById('questionInput');
+            const question = input.value.trim();
+            if (!question) return;
+            addMessage('用户', question, 'user');
+            input.value = '';
+            questionCount++;
+            document.getElementById('totalQuestions').textContent = questionCount;
+            const loadingId = addTypingIndicator();
+            fetch(`${API_BASE}/ask`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) })
+                .then(response => response.json())
+                .then(data => { removeMessage(loadingId); addMessage('AI', data.answer, 'ai'); })
+                .catch(error => { removeMessage(loadingId); addMessage('AI', '抱歉，服务暂时不可用，请稍后重试。', 'ai'); });
+        }
+
+        function addTypingIndicator() {
+            const chatDiv = document.getElementById('chatMessages');
+            const messageId = 'msg-' + Date.now();
+            const messageDiv = document.createElement('div');
+            messageDiv.id = messageId;
+            messageDiv.innerHTML = `
+                <div class="flex items-start space-x-3">
+                    <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                        <i class="fas fa-robot text-blue-600 text-sm"></i>
+                    </div>
+                    <div class="message-ai p-3">
+                        <div class="flex space-x-1">
+                            <div class="typing-indicator"></div>
+                            <div class="typing-indicator"></div>
+                            <div class="typing-indicator"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            chatDiv.appendChild(messageDiv);
+            setTimeout(() => { chatDiv.scrollTop = chatDiv.scrollHeight; }, 100);
+            return messageId;
+        }
+
+        function addMessage(sender, content, type) {
+            const chatDiv = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            let icon, bubbleClass, alignmentClass;
+            if (type === 'user') {
+                icon = '<i class="fas fa-user text-white text-sm"></i>';
+                bubbleClass = 'message-user p-3 text-sm';
+                alignmentClass = 'flex-row-reverse space-x-reverse';
+            } else if (type === 'system') {
+                icon = '<i class="fas fa-cog text-green-600 text-sm"></i>';
+                bubbleClass = 'message-system p-3 text-sm text-green-800';
+                alignmentClass = '';
+            } else {
+                icon = '<i class="fas fa-robot text-blue-600 text-sm"></i>';
+                bubbleClass = 'message-ai p-3 text-sm text-gray-700';
+                alignmentClass = '';
+            }
+            messageDiv.innerHTML = `
+                <div class="flex items-start space-x-3 ${alignmentClass}">
+                    <div class="w-8 h-8 ${type === 'user' ? 'bg-blue-500' : type === 'system' ? 'bg-green-100' : 'bg-blue-100'} rounded-full flex items-center justify-center flex-shrink-0">
+                        ${icon}
+                    </div>
+                    <div class="${bubbleClass}">
+                        <p>${content}</p>
+                    </div>
+                </div>
+            `;
+            chatDiv.appendChild(messageDiv);
+            setTimeout(() => { chatDiv.scrollTop = chatDiv.scrollHeight; }, 100);
+        }
+
+        function removeMessage(messageId) {
+            const message = document.getElementById(messageId);
+            if (message) message.remove();
+        }
+
+        function setQuestion(question) {
+            document.getElementById('questionInput').value = question;
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') askQuestion();
+        }
+    </script>
+</body>
+</html>
